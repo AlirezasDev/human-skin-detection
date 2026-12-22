@@ -1,172 +1,58 @@
-# Human Skin Detection
+# Human Skin Detection (Multi-Color Space)
 
-A comprehensive skin detection system using multiple color spaces (RGB, HSV, YCbCr) to identify and extract human skin regions from images. Based on the research paper "Human Skin Detection Using RGB, HSV and YCbCr Color Models" by Kolkur et al.
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
+[![OpenCV](https://img.shields.io/badge/CV-OpenCV%20%7C%20NumPy-blue.svg)]()
 
-## Features
+Modular Python computer vision tool for detecting and extracting human skin regions from images by combining explicit color-space rules across **RGB**, **HSV**, and **YCbCr**, based on *Kolkur et al., "Human Skin Detection Using RGB, HSV and YCbCr Color Models"*.
 
-- **Multi-color space analysis**: Combines RGB, HSV, and YCbCr for robust detection
-- **Modular architecture**: Clean separation of config, detectors, processing, and utilities
-- **Configurable thresholds**: Easy customization via frozen dataclasses
-- **Batch processing**: Process entire directories of images
-- **Multiple outputs**: Individual masks, combined mask, cleaned mask, and extracted skin
+## Problem & Methodology
 
-## Color Space Conditions
+Single-color-space skin thresholds are sensitive to illumination changes. This implementation combines pixel-level constraints across three color models (`detectors.py`) with morphological mask cleanup (`processing.py`):
 
-### RGB Color Space
+- **RGB:** `R > 95`, `G > 40`, `B > 20`, `R > G`, `R > B`, `|R - G| > 15`
+- **HSV:** `H in [0, 50]`, normalized `S in [0.23, 0.68]`
+- **YCbCr:** `Y > 80`, `Cb > 85`, `Cr > 135` plus linear chrominance bounds
 
-| Channel | Condition |
-|---------|-----------|
-| R | > 95 |
-| G | > 40 |
-| B | > 20 |
-| Constraint | R > G |
-| Constraint | R > B |
-| Constraint | \|R - G\| > 15 |
+All thresholds are centralized as dataclasses in `config.py` so rules can be tuned without modifying detector logic.
 
-### HSV Color Space
+## Evaluation & Results
 
-| Channel | Condition |
-|---------|-----------|
-| H (Hue) | 0.0 to 50.0 |
-| S (Saturation) | 0.23 to 0.68 (normalized to 0-1) |
+<!-- TODO: Add side-by-side input image, binary skin mask, and extracted skin output sample -->
 
-**Note**: S and V channels are normalized before applying thresholds:
+## Tech Stack & Reproducibility
 
-```
-S = S / 255
-V = V / 255
-```
-
-### YCbCr Color Space
-
-| Channel | Condition |
-|---------|-----------|
-| Y (Luminance) | > 80 |
-| Cb (Blue Chrominance) | > 85 |
-| Cr (Red Chrominance) | > 135 |
-
-**Linear constraints**:
-
-- Cr ≤ 1.5862 × Cb + 20
-- Cr ≥ 0.3448 × Cb + 76.2069
-- Cr ≥ -4.5652 × Cb + 234.5652
-- Cr ≤ -1.15 × Cb + 301.75
-- Cr ≤ -2.2857 × Cb + 432.85
-
-## Installation
+- `opencv-python>=4.8.0`, `numpy>=1.26.0`
 
 ```bash
 git clone https://github.com/AlirezasDev/human-skin-detection.git
 cd human-skin-detection
 pip install -r requirements.txt
-```
 
-## Usage
-
-### Single Image
-
-```bash
-python main.py photo.jpg
-```
-
-### Single Image with Custom Output
-
-```bash
+# Single image
 python main.py photo.jpg results/
-```
 
-### Batch Processing
+# Batch directory processing
+python main.py --batch ./images results/
 
-```bash
-python main.py --batch ./images/
-```
-
-### Batch Processing with Custom Output
-
-```bash
-python main.py --batch ./images/ results/
-```
-
-## Output Files
-
-| File | Description |
-|------|-------------|
-| `*_mask_rgb.png` | Binary mask from RGB detection |
-| `*_mask_hsv.png` | Binary mask from HSV detection |
-| `*_mask_ycbcr.png` | Binary mask from YCbCr detection |
-| `*_mask_combined.png` | Union of all three masks |
-| `*_mask_clean.png` | Combined mask after morphological cleaning |
-| `*_skin_extracted.png` | Original image with only skin regions |
-| `*_skin_black_bg.png` | Skin regions on black background |
-
-## Programmatic Usage
-
-```python
-from skin_detector import SkinDetector
-
-detector = SkinDetector()
-results = detector.process_image("photo.jpg", output_dir="output")
-
-original = results["original"]
-skin_mask = results["mask_clean"]
-extracted = results["skin_extracted"]
-```
-
-### Custom Configuration
-
-```python
-from skin_detector import SkinDetector
-from config import SkinDetectionConfig, RGBThresholds, HSVThresholds
-
-custom_config = SkinDetectionConfig(
-    rgb=RGBThresholds(r_min=100, g_min=50, b_min=30),
-    hsv=HSVThresholds(h_min=0, h_max=45, s_min=0.2, s_max=0.7),
-)
-detector = SkinDetector(config=custom_config)
-results = detector.process_image("photo.jpg")
+# Programmatic API examples
+python example_usage.py
 ```
 
 ## Project Structure
 
-```
+```text
 human-skin-detection/
-├── config.py           # Threshold configuration dataclasses
-├── detectors.py        # RGB, HSV, YCbCr detector implementations
-├── processing.py       # Morphological operations and skin extraction
-├── utils.py            # I/O utility functions
-├── skin_detector.py    # Main SkinDetector class
-├── main.py             # CLI entry point
-├── example_usage.py    # Usage examples
-├── requirements.txt    # Python dependencies
-├── README.md           # This file
-└── .gitignore          # Git ignore rules
+├── main.py            # CLI entry point (single image & --batch modes)
+├── skin_detector.py   # High-level SkinDetector orchestrator
+├── detectors.py       # RGB, HSV, and YCbCr threshold implementations
+├── processing.py      # Morphological filtering and mask extraction
+├── config.py          # Dataclass threshold configurations
+├── utils.py           # Image I/O and path helpers
+├── example_usage.py   # Library usage examples
+└── requirements.txt
 ```
 
-## Algorithm Overview
+## License & Contact
 
-1. **Load Image**: Read input image in BGR format
-2. **Color Space Conversion**: Convert to RGB, HSV, and YCbCr
-3. **Apply Thresholds**: Check each pixel against paper conditions
-4. **Combine Masks**: Union of all three color space masks
-5. **Morphological Cleaning**: Close holes, remove noise, keep largest regions
-6. **Extract Skin**: Apply cleaned mask to original image
-
-## Research Basis
-
-This implementation is based on the paper:
-
-> Kolkur, S., Kalbande, D., Shimpi, P., Bapat, C., & Jatakia, J. (2017).
-> Human Skin Detection Using RGB, HSV and YCbCr Color Models.
-> *Advances in Intelligent Systems Research*, Vol. 137, pp. 324-332.
-
-The algorithm achieves precision of 89.33% and accuracy of 94.43% on the Pratheepan dataset.
-
-## Limitations
-
-- Best results with frontal lighting conditions
-- May detect non-skin regions with similar color profiles
-- Performance varies with image quality and lighting
-
-## License
-
-MIT License
+- **License:** See repository `LICENSE` file (if present); otherwise all rights reserved for educational/portfolio viewing.
+- **Author:** [Alireza Sepehri](https://github.com/AlirezasDev) · [LinkedIn](https://www.linkedin.com/in/alsep/) · [alsep.ir](https://alsep.ir)
